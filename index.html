@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ホームダッシュボード（氷見・金沢）</title>
+  <style>
+    :root {
+      --bg-grad: radial-gradient(circle at top left, #1e293b 0%, #0f172a 55%, #020617 100%);
+      --card-bg: rgba(30, 41, 59, 0.65);
+      --card-border: rgba(148, 163, 184, 0.2);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.18);
+      --sunday: #fb7185;
+      --saturday: #60a5fa;
+      --event-gcal: #34d399;
+      --event-local: #fbbf24;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+      background: var(--bg-grad);
+      color: var(--text-main);
+      min-height: 100vh;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      overflow-x: hidden;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      backdrop-filter: blur(12px);
+      border-radius: 16px;
+      padding: 14px 22px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .clock-wrap {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    #clock-date,
+    #clock-time {
+      font-size: clamp(1.25rem, 2.4vw, 1.75rem);
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.2;
+      color: var(--text-main);
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    button.btn {
+      background: rgba(51, 65, 85, 0.85);
+      color: var(--text-main);
+      border: 1px solid var(--card-border);
+      border-radius: 10px;
+      padding: 8px 13px;
+      font-size: 0.88rem;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+    }
+
+    button.btn:hover { background: rgba(71, 85, 105, 0.95); }
+    button.btn:active { transform: scale(0.97); }
+    button.btn-primary {
+      background: var(--accent);
+      color: #020617;
+      font-weight: 700;
+      border: none;
+    }
+
+    main {
+      display: grid;
+      grid-template-columns: 1.55fr 1fr;
+      gap: 14px;
+      flex: 1;
+    }
+
+    @media (max-width: 960px) {
+      main { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      backdrop-filter: blur(12px);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: var(--text-main);
+    }
+
+    .calendars-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      flex: 1;
+    }
+
+    @media (max-width: 680px) {
+      .calendars-grid { grid-template-columns: 1fr; }
+    }
+
+    .cal-box h3 {
+      text-align: center;
+      font-size: 1.1rem;
+      margin-bottom: 10px;
+      color: var(--accent);
+    }
+
+    .cal-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    .cal-table th {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      padding: 6px 0;
+      font-weight: 600;
+    }
+
+    .cal-table th.sun { color: var(--sunday); }
+    .cal-table th.sat { color: var(--saturday); }
+
+    .cal-table td {
+      height: 52px;
+      text-align: center;
+      vertical-align: top;
+      padding: 6px 2px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.15s;
+      position: relative;
+    }
+
+    .cal-table td:hover:not(.empty) {
+      background: rgba(148, 163, 184, 0.15);
+    }
+
+    .cal-table td.today {
+      background: var(--accent-soft);
+      outline: 2px solid var(--accent);
+      font-weight: 700;
+    }
+
+    .day-num {
+      font-size: 0.95rem;
+      display: inline-block;
+      line-height: 1.2;
+    }
+
+    .sun .day-num { color: var(--sunday); }
+    .sat .day-num { color: var(--saturday); }
+
+    .event-dots {
+      display: flex;
+      justify-content: center;
+      gap: 3px;
+      margin-top: 5px;
+      flex-wrap: wrap;
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+    }
+
+    .dot.gcal { background: var(--event-gcal); }
+    .dot.local { background: var(--event-local); }
+
+    .cal-legend {
+      display: flex;
+      gap: 14px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      justify-content: flex-end;
+    }
+
+    .cal-legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .weather-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      flex: 1;
+    }
+
+    @media (max-width: 500px) {
+      .weather-grid { grid-template-columns: 1fr; }
+    }
+
+    .city-weather {
+      background: rgba(15, 23, 42, 0.5);
+      border: 1px solid rgba(148, 163, 184, 0.15);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .city-weather h3 {
+      font-size: 1rem;
+      color: var(--accent);
+      border-bottom: 1px solid rgba(148, 163, 184, 0.15);
+      padding-bottom: 6px;
+    }
+
+    .weather-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .weather-row {
+      display: grid;
+      grid-template-columns: 58px 28px 1fr auto;
+      align-items: center;
+      font-size: 0.86rem;
+      padding: 5px 4px;
+      border-bottom: 1px dashed rgba(148, 163, 184, 0.12);
+    }
+
+    .weather-row:last-child { border-bottom: none; }
+    .w-icon { font-size: 1.15rem; text-align: center; }
+    .w-temp { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; }
+    .w-max { color: #fb923c; }
+    .w-min { color: #60a5fa; }
+    .w-pop { font-size: 0.76rem; color: var(--text-muted); margin-left: 6px; }
+
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(4px);
+      z-index: 100;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      background: #1e293b;
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      width: 100%;
+      max-width: 500px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    .modal h2 { font-size: 1.15rem; color: var(--accent); }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.88rem;
+    }
+
+    .form-group input {
+      background: #0f172a;
+      border: 1px solid var(--card-border);
+      color: var(--text-main);
+      border-radius: 8px;
+      padding: 10px;
+      font-size: 0.92rem;
+    }
+
+    .event-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .event-item {
+      background: rgba(15, 23, 42, 0.7);
+      padding: 10px 12px;
+      border-radius: 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-left: 4px solid var(--event-local);
+      font-size: 0.92rem;
+    }
+
+    .event-item.gcal { border-left-color: var(--event-gcal); }
+
+    .help-text {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="clock-wrap">
+      <div id="clock-date">----年--月--日（-）</div>
+      <div id="clock-time">--:--:--</div>
+    </div>
+    <div class="header-actions">
+      <button class="btn" id="btn-refresh-weather">天気更新</button>
+      <button class="btn" id="btn-open-settings">⚙ カレンダー連携</button>
+      <button class="btn" id="btn-fullscreen">全画面</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="card">
+      <div class="card-title">
+        <span>カレンダー（今月・来月）</span>
+        <div class="cal-legend">
+          <span><i class="dot gcal"></i> Google予定</span>
+          <span><i class="dot local"></i> メモ予定</span>
+        </div>
+      </div>
+      <div class="calendars-grid">
+        <div class="cal-box" id="cal-current"></div>
+        <div class="cal-box" id="cal-next"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-title">
+        <span>1週間天気予報</span>
+        <span id="weather-updated" style="font-size:0.76rem; color:var(--text-muted);">取得中...</span>
+      </div>
+      <div class="weather-grid">
+        <div class="city-weather">
+          <h3>氷見市</h3>
+          <div class="weather-list" id="weather-himi">読み込み中...</div>
+        </div>
+        <div class="city-weather">
+          <h3>金沢市</h3>
+          <div class="weather-list" id="weather-kanazawa">読み込み中...</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="modal-backdrop" id="day-modal">
+    <div class="modal">
+      <h2 id="day-modal-title">----年--月--日の予定</h2>
+      <div class="event-list" id="day-event-list"></div>
+      <div class="form-group">
+        <label>新しい予定メモを追加</label>
+        <div style="display:flex; gap:8px;">
+          <input type="text" id="new-event-input" placeholder="例：通院 10:00" style="flex:1;" />
+          <button class="btn btn-primary" id="btn-add-event">追加</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="btn-close-day-modal">閉じる</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="settings-modal">
+    <div class="modal">
+      <h2>Googleカレンダー連携設定</h2>
+      <div class="help-text">
+        Googleカレンダー（PCブラウザ版）の「設定 → 対象カレンダー → カレンダーの統合」にある<strong>「iCal形式の限定公開URL（.ics）」</strong>を貼り付けるか、書き出した<code>.ics</code>ファイルを読み込んでください。
+      </div>
+      <div class="form-group">
+        <label>iCal形式のURL（.ics）</label>
+        <input type="url" id="ical-url-input" placeholder="https://calendar.google.com/calendar/ical/.../basic.ics" />
+      </div>
+      <div class="form-group">
+        <label>または .ics ファイルを直接読み込む（確実・おすすめ）</label>
+        <input type="file" id="ical-file-input" accept=".ics,text/calendar" />
+      </div>
+      <div id="settings-status" class="help-text" style="color: var(--event-gcal);"></div>
+      <div class="modal-footer">
+        <button class="btn" id="btn-clear-gcal">連携データ消去</button>
+        <button class="btn" id="btn-close-settings">閉じる</button>
+        <button class="btn btn-primary" id="btn-save-settings">URLから同期</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
+    const STORAGE_LOCAL_EVENTS = "dash_local_events_v1";
+    const STORAGE_GCAL_EVENTS = "dash_gcal_events_v1";
+    const STORAGE_ICAL_URL = "dash_ical_url_v1";
+
+    let localEvents = JSON.parse(localStorage.getItem(STORAGE_LOCAL_EVENTS) || "{}");
+    let gcalEvents = JSON.parse(localStorage.getItem(STORAGE_GCAL_EVENTS) || "{}");
+    let selectedDateKey = "";
+
+    function updateClock() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = now.getMonth() + 1;
+      const d = now.getDate();
+      const w = WEEKDAYS[now.getDay()];
+      document.getElementById("clock-date").textContent = `${y}年${m}月${d}日（${w}）`;
+
+      const hh = String(now.getHours()).padStart(2, "0");
+      const mm = String(now.getMinutes()).padStart(2, "0");
+      const ss = String(now.getSeconds()).padStart(2, "0");
+      document.getElementById("clock-time").textContent = `${hh}:${mm}:${ss}`;
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    function formatDateKey(y, m, d) {
+      return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    }
+
+    function renderMonthCalendar(containerId, year, monthIndex) {
+      const container = document.getElementById(containerId);
+      const today = new Date();
+      const todayKey = formatDateKey(today.getFullYear(), today.getMonth() + 1, today.getDate());
+      const firstDay = new Date(year, monthIndex, 1).getDay();
+      const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+      const month = monthIndex + 1;
+
+      let html = `<h3>${year}年 ${month}月</h3><table class="cal-table"><thead><tr>`;
+      WEEKDAYS.forEach((w, idx) => {
+        const cls = idx === 0 ? "sun" : idx === 6 ? "sat" : "";
+        html += `<th class="${cls}">${w}</th>`;
+      });
+      html += `</tr></thead><tbody><tr>`;
+
+      for (let i = 0; i < firstDay; i++) {
+        html += `<td class="empty"></td>`;
+      }
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dow = (firstDay + day - 1) % 7;
+        const key = formatDateKey(year, month, day);
+        const clsList = [];
+        if (dow === 0) clsList.push("sun");
+        if (dow === 6) clsList.push("sat");
+        if (key === todayKey) clsList.push("today");
+
+        const hasGcal = (gcalEvents[key] || []).length > 0;
+        const hasLocal = (localEvents[key] || []).length > 0;
+        let dots = "";
+        if (hasGcal) dots += `<span class="dot gcal"></span>`;
+        if (hasLocal) dots += `<span class="dot local"></span>`;
+
+        html += `<td class="${clsList.join(" ")}" data-date="${key}">
+          <span class="day-num">${day}</span>
+          <div class="event-dots">${dots}</div>
+        </td>`;
+
+        if (dow === 6 && day < daysInMonth) {
+          html += `</tr><tr>`;
+        }
+      }
+
+      const lastDow = (firstDay + daysInMonth - 1) % 7;
+      for (let i = lastDow + 1; i < 7; i++) {
+        html += `<td class="empty"></td>`;
+      }
+      html += `</tr></tbody></table>`;
+      container.innerHTML = html;
+
+      container.querySelectorAll("td[data-date]").forEach(td => {
+        td.addEventListener("click", () => openDayModal(td.dataset.date));
+      });
+    }
+
+    function renderCalendars() {
+      const now = new Date();
+      renderMonthCalendar("cal-current", now.getFullYear(), now.getMonth());
+      const next = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+      renderMonthCalendar("cal-next", next.getFullYear(), next.getMonth());
+    }
+
+    function openDayModal(dateKey) {
+      selectedDateKey = dateKey;
+      const [y, m, d] = dateKey.split("-").map(Number);
+      const dow = WEEKDAYS[new Date(y, m - 1, d).getDay()];
+      document.getElementById("day-modal-title").textContent = `${y}年${m}月${d}日（${dow}）の予定`;
+      renderDayEvents();
+      document.getElementById("day-modal").classList.add("open");
+    }
+
+    function renderDayEvents() {
+      const list = document.getElementById("day-event-list");
+      const gList = gcalEvents[selectedDateKey] || [];
+      const lList = localEvents[selectedDateKey] || [];
+
+      if (gList.length === 0 && lList.length === 0) {
+        list.innerHTML = `<div class="help-text">登録されている予定はありません。</div>`;
+        return;
+      }
+
+      let html = "";
+      gList.forEach(ev => {
+        html += `<div class="event-item gcal"><span>${ev}</span><span style="font-size:0.75rem;color:var(--event-gcal);">Google</span></div>`;
+      });
+      lList.forEach((ev, idx) => {
+        html += `<div class="event-item"><span>${ev}</span><button class="btn" style="padding:4px 8px;font-size:0.75rem;" onclick="deleteLocalEvent(${idx})">削除</button></div>`;
+      });
+      list.innerHTML = html;
+    }
+
+    window.deleteLocalEvent = function(idx) {
+      localEvents[selectedDateKey].splice(idx, 1);
+      if (localEvents[selectedDateKey].length === 0) delete localEvents[selectedDateKey];
+      localStorage.setItem(STORAGE_LOCAL_EVENTS, JSON.stringify(localEvents));
+      renderDayEvents();
+      renderCalendars();
+    };
+
+    document.getElementById("btn-add-event").addEventListener("click", () => {
+      const input = document.getElementById("new-event-input");
+      const val = input.value.trim();
+      if (!val) return;
+      if (!localEvents[selectedDateKey]) localEvents[selectedDateKey] = [];
+      localEvents[selectedDateKey].push(val);
+      localStorage.setItem(STORAGE_LOCAL_EVENTS, JSON.stringify(localEvents));
+      input.value = "";
+      renderDayEvents();
+      renderCalendars();
+    });
+
+    document.getElementById("btn-close-day-modal").addEventListener("click", () => {
+      document.getElementById("day-modal").classList.remove("open");
+    });
+
+    function parseICal(text) {
+      const parsed = {};
+      const blocks = text.split("BEGIN:VEVENT");
+      for (let i = 1; i < blocks.length; i++) {
+        const block = blocks[i];
+        const dtMatch = block.match(/DTSTART(?:;[^:]*)?:(\d{8})/);
+        const sumMatch = block.match(/SUMMARY:(.*)/);
+        if (dtMatch && sumMatch) {
+          const rawDate = dtMatch[1];
+          const key = `${rawDate.slice(0, 4)}-${rawDate.slice(4, 6)}-${rawDate.slice(6, 8)}`;
+          const summary = sumMatch[1].replace(/\\,/g, ",").replace(/\r/g, "").trim();
+          if (!parsed[key]) parsed[key] = [];
+          parsed[key].push(summary);
+        }
+      }
+      return parsed;
+    }
+
+    document.getElementById("btn-open-settings").addEventListener("click", () => {
+      document.getElementById("ical-url-input").value = localStorage.getItem(STORAGE_ICAL_URL) || "";
+      document.getElementById("settings-status").textContent = "";
+      document.getElementById("settings-modal").classList.add("open");
+    });
+
+    document.getElementById("btn-close-settings").addEventListener("click", () => {
+      document.getElementById("settings-modal").classList.remove("open");
+    });
+
+    document.getElementById("ical-file-input").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        gcalEvents = parseICal(reader.result);
+        localStorage.setItem(STORAGE_GCAL_EVENTS, JSON.stringify(gcalEvents));
+        renderCalendars();
+        document.getElementById("settings-status").textContent = "ファイルの読み込みが完了しました！";
+      };
+      reader.readAsText(file, "UTF-8");
+    });
+
+    document.getElementById("btn-save-settings").addEventListener("click", async () => {
+      const url = document.getElementById("ical-url-input").value.trim();
+      const status = document.getElementById("settings-status");
+      if (!url) return;
+      localStorage.setItem(STORAGE_ICAL_URL, url);
+      status.textContent = "同期中...";
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error("Fetch failed");
+        const text = await res.text();
+        gcalEvents = parseICal(text);
+        localStorage.setItem(STORAGE_GCAL_EVENTS, JSON.stringify(gcalEvents));
+        renderCalendars();
+        status.textContent = "URLからの同期が完了しました！";
+      } catch (err) {
+        status.style.color = "#fb7185";
+        status.textContent = "ブラウザ制限（CORS）によりURLを直接取得できませんでした。上の「.icsファイルを選択」から読み込んでください。";
+      }
+    });
+
+    document.getElementById("btn-clear-gcal").addEventListener("click", () => {
+      gcalEvents = {};
+      localStorage.removeItem(STORAGE_GCAL_EVENTS);
+      renderCalendars();
+      document.getElementById("settings-status").textContent = "連携データを消去しました。";
+    });
+
+    function weatherCodeToEmoji(code) {
+      if (code === 0) return { icon: "☀️", text: "快晴" };
+      if (code <= 2) return { icon: "🌤️", text: "晴れ" };
+      if (code === 3) return { icon: "☁️", text: "曇り" };
+      if (code <= 48) return { icon: "🌫️", text: "霧" };
+      if (code <= 57) return { icon: "🌦️", text: "霧雨" };
+      if (code <= 67) return { icon: "🌧️", text: "雨" };
+      if (code <= 77) return { icon: "❄️", text: "雪" };
+      if (code <= 82) return { icon: "🌧️", text: "にわか雨" };
+      if (code <= 86) return { icon: "🌨️", text: "雪" };
+      return { icon: "⛈️", text: "雷雨" };
+    }
+
+    async function fetchCityWeather(elementId, lat, lon) {
+      const el = document.getElementById(elementId);
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=weathercode,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FTokyo`;
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        const d = data.daily;
+        let html = "";
+        for (let i = 0; i < d.time.length; i++) {
+          const dt = new Date(d.time[i]);
+          const label = `${dt.getMonth() + 1}/${dt.getDate()}(${WEEKDAYS[dt.getDay()]})`;
+          const w = weatherCodeToEmoji(d.weathercode[i]);
+          const maxT = Math.round(d.temperature_2m_max[i]);
+          const minT = Math.round(d.temperature_2m_min[i]);
+          const pop = d.precipitation_probability_max[i] ?? 0;
+          html += `<div class="weather-row">
+            <span>${label}</span>
+            <span class="w-icon">${w.icon}</span>
+            <span>${w.text}<span class="w-pop">${pop}%</span></span>
+            <span class="w-temp"><span class="w-max">${maxT}°</span>/<span class="w-min">${minT}°</span></span>
+          </div>`;
+        }
+        el.innerHTML = html;
+      } catch (e) {
+        el.innerHTML = `<div class="help-text">天気データを取得できませんでした。通信環境をご確認ください。</div>`;
+      }
+    }
+
+    function refreshAllWeather() {
+      fetchCityWeather("weather-himi", 36.8562, 136.9869);
+      fetchCityWeather("weather-kanazawa", 36.5613, 136.6562);
+      const now = new Date();
+      document.getElementById("weather-updated").textContent =
+        `更新: ${now.getHours()}:${String(now.getMinutes()).padStart(2, "0")}`;
+    }
+
+    document.getElementById("btn-refresh-weather").addEventListener("click", refreshAllWeather);
+
+    document.getElementById("btn-fullscreen").addEventListener("click", () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.();
+      } else {
+        document.exitFullscreen?.();
+      }
+    });
+
+    renderCalendars();
+    refreshAllWeather();
+    setInterval(refreshAllWeather, 1000 * 60 * 60);
+  </script>
+</body>
+</html>
